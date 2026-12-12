@@ -5,7 +5,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from '@/components/Icon';
+import { handlePremium, premiumDialog, PremiumTag, showPlans } from '@/components/parent/Premium';
 import { Card, Chip, ErrorText, Field, PButton, PHeader, PScreen, pt, Segmented, Stepper } from '@/components/parent/ui';
+import { limitLabel, useAccess } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { MISSION_ICON } from '@/lib/kid';
 import { useParent } from '@/lib/parentCtx';
@@ -14,6 +16,11 @@ import { useApi } from '@/lib/useApi';
 
 const DAY_NAMES = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 const HOURS = [13, 16, 18, 19, 20];
+// Types de mission réservés à certaines formules (texte de la fenêtre « Fonction Premium »).
+const LOCKED_TEXT = {
+  lecon: 'Les missions Leçon font partie des formules Premium : photographiez la leçon, Tiloo prépare le quiz de révision.',
+  custom: 'Les missions sur mesure font partie des formules Premium : titre libre, étapes et photo d’exemple.',
+};
 const SUBJECTS = [
   { key: 'maths', label: 'Maths' }, { key: 'francais', label: 'Français' }, { key: 'anglais', label: 'Anglais' },
   { key: 'hg', label: 'Histoire' }, { key: 'sciences', label: 'Sciences' },
@@ -31,7 +38,7 @@ function dayOptions() {
 
 // 57 · Créer une mission en trois types : Maison (modèle prêt), Leçon (quiz créé par Tiloo), Sur mesure (titre libre, étapes, photo d'exemple).
 export default function MissionNew() {
-  const { adult, profile } = useAuth();
+  const { adult, profile, refreshProfile } = useAuth();
   const { childId, bump } = useParent();
   const kids = profile?.children || [];
   const { data: catalog } = useApi<any>(adult, '/missions/templates');
@@ -60,6 +67,23 @@ export default function MissionNew() {
   const kid = kids.find((k: any) => k._id === to[0]);
   const days7 = useMemo(dayOptions, []);
   const template = catalog?.templates?.find((t: any) => t.key === tpl);
+  const { can, limit, summary } = useAccess();
+  const locked = { maison: false, lecon: !can('lessonMissions'), custom: !can('customMissions') };
+  const lockedNames = [locked.lecon && 'Leçon', locked.custom && 'Sur mesure'].filter(Boolean);
+  const maxActive = limit('activeMissions');
+  // Missions en cours de chaque enfant choisi, face à la limite de la formule.
+  const active = maxActive === null ? [] : to.flatMap((id) => {
+    const n = summary?.usage?.byChild?.[id]?.activeMissions;
+    return n === undefined ? [] : [{ id, name: kids.find((k: any) => k._id === id)?.firstName, n, full: n >= maxActive }];
+  });
+  // Compteurs à jour à l'ouverture (missions validées entre-temps).
+  useEffect(() => {
+    refreshProfile().catch(() => {});
+  }, [refreshProfile]);
+  const chooseKind = (k: 'maison' | 'lecon' | 'custom') => {
+    if (k !== 'maison' && locked[k]) return premiumDialog(LOCKED_TEXT[k]);
+    setKind(k);
+  };
 
   useEffect(() => {
     if (kind === 'maison' && template) {
@@ -83,7 +107,11 @@ export default function MissionNew() {
   }, [kind, tpl, template]);
 
   const loadQuiz = async () => {
-    const r = await adult.post('/missions/quiz-preview', { subject, title: lessonTitle, child: to[0], n: 5 }).catch(() => null);
+    const r = await adult.post('/missions/quiz-preview', { subject, title: lessonTitle, child: to[0], n: 5 }).catch((e) => {
+      // Leçon fermée par la formule (droits en cache périmés) : retour aux missions Maison.
+      if (handlePremium(e)) setKind('maison');
+      return null;
+    });
     if (r) setQuiz(r.questions);
   };
   useEffect(() => {
@@ -120,7 +148,8 @@ export default function MissionNew() {
       bump();
       router.back();
     } catch (e: any) {
-      setErr(e.message);
+      // Limite de missions en cours ou type fermé : fenêtre « Fonction Premium ».
+      if (!handlePremium(e)) setErr(e.message);
       setBusy(false);
     }
   };
@@ -128,7 +157,13 @@ export default function MissionNew() {
 
   return (
     <PScreen header={<PHeader title="Nouvelle mission" />} footer={<View style={{ padding: 20, paddingTop: 8 }}><PButton icon="send" label="Envoyer la mission" disabled={!valid} loading={busy} onPress={send} /></View>}>
-      <Segmented value={kind} onChange={setKind} options={[{ value: 'maison', label: 'Maison' }, { value: 'lecon', label: 'Leçon' }, { value: 'custom', label: 'Sur mesure' }]} />
+      <Segmented value={kind} onChange={chooseKind} options={[{ value: 'maison', label: 'Maison' }, { value: 'lecon', label: 'Leçon', icon: locked.lecon ? 'lock' : undefined }, { value: 'custom', label: 'Sur mesure', icon: locked.custom ? 'lock' : undefined }]} />
+      {lockedNames.length ? (
+        <Pressable onPress={showPlans} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+          <PremiumTag />
+          <Text style={[pt.muted, { flex: 1 }]}>Les missions {lockedNames.join(' et ')} sont comprises dans les formules Premium.</Text>
+        </Pressable>
+      ) : null}
       {kids.length > 1 ? (
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
           {kids.map((k: any) => <Chip key={k._id} label={k.firstName} dot={k.color} selected={to.includes(k._id)} onPress={() => setTo(to.includes(k._id) ? to.filter((x) => x !== k._id) : [...to, k._id])} />)}
@@ -234,6 +269,15 @@ export default function MissionNew() {
           </View>
           <Stepper value={stars} onChange={setStars} step={5} min={5} max={200} />
         </Card>
+        {maxActive !== null ? (
+          <Text style={[pt.muted, active.some((a) => a.full) ? { color: C.watch } : null]}>
+            {active.length === 1
+              ? `Formule ${summary?.plan.name} : ${active[0].n} sur ${limitLabel(maxActive, 'mission(s)')} en cours pour ${active[0].name}${active[0].full ? ', c’est complet' : ''}.`
+              : active.length > 1
+                ? `Formule ${summary?.plan.name}, missions en cours : ${active.map((a) => `${a.name} ${a.n} sur ${maxActive}${a.full ? ' (complet)' : ''}`).join(', ')}.`
+                : `Formule ${summary?.plan.name} : ${limitLabel(maxActive, 'mission(s)')} en cours par enfant au maximum.`}
+          </Text>
+        ) : null}
         <Text style={pt.muted}>Tiloo annoncera : « Nouvelle mission : {(title || (kind === 'lecon' ? `réviser ${lessonTitle}` : 'ta mission')).toLowerCase()}, avant {hour} h. {stars} étoiles à gagner ! »</Text>
         <ErrorText text={err} />
       </View>

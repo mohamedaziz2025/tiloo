@@ -7,6 +7,7 @@ const { authenticate, requireAdult, requireChild, loadOwnChild } = require('../m
 const { HttpError, wrap } = require('../utils');
 const alerts = require('../services/alerts');
 const realtime = require('../services/realtime');
+const { requireFeature, accessOf } = require('../services/access');
 
 // Localisation : activée uniquement par le parent, visible des seuls parents du compte, historique effacé après 24 h.
 
@@ -50,7 +51,7 @@ router.post(
   requireChild,
   wrap(async (req, res) => {
     const c = req.child;
-    if (!tracking(c)) return res.json({ ok: false });
+    if (!tracking(c) || !(await accessOf(c.family)).features.location) return res.json({ ok: false });
     const lat = Number(req.body.lat);
     const lng = Number(req.body.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw new HttpError(400, 'Position invalide');
@@ -78,6 +79,7 @@ router.get(
   '/:childId',
   authenticate,
   requireAdult,
+  requireFeature('location'),
   wrap(async (req, res) => {
     if (req.user.role !== 'parent') throw new HttpError(403, 'Réservé aux parents');
     const c = await loadOwnChild(req, req.params.childId);
@@ -97,6 +99,7 @@ router.put(
   '/:childId',
   authenticate,
   requireAdult,
+  requireFeature('location'),
   wrap(async (req, res) => {
     if (req.user.role !== 'parent') throw new HttpError(403, 'Réservé aux parents');
     const c = await loadOwnChild(req, req.params.childId);
@@ -116,6 +119,7 @@ router.post(
   '/:childId/zones',
   authenticate,
   requireAdult,
+  requireFeature('location'),
   wrap(async (req, res) => {
     const c = await loadOwnChild(req, req.params.childId);
     const { name, icon, lat, lng, radius } = req.body || {};
@@ -130,6 +134,7 @@ router.patch(
   '/:childId/zones/:zoneId',
   authenticate,
   requireAdult,
+  requireFeature('location'),
   wrap(async (req, res) => {
     const c = await loadOwnChild(req, req.params.childId);
     const z = c.zones.id(req.params.zoneId);
@@ -144,6 +149,7 @@ router.delete(
   '/:childId/zones/:zoneId',
   authenticate,
   requireAdult,
+  requireFeature('location'),
   wrap(async (req, res) => {
     const c = await loadOwnChild(req, req.params.childId);
     c.zones = c.zones.filter((z) => String(z._id) !== req.params.zoneId);
@@ -157,6 +163,7 @@ router.post(
   '/:childId/ring',
   authenticate,
   requireAdult,
+  requireFeature('location'),
   wrap(async (req, res) => {
     const c = await loadOwnChild(req, req.params.childId);
     realtime.toChild(c._id, 'ring', { at: Date.now() });

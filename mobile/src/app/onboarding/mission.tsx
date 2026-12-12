@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Icon from '@/components/Icon';
+import { handlePremium } from '@/components/parent/Premium';
 import Shell from '@/components/parent/Shell';
 import { ErrorText, PButton, pt } from '@/components/parent/ui';
 import { useAuth } from '@/lib/auth';
@@ -30,7 +31,7 @@ export default function FirstMission() {
       await adult.post('/missions', { child: id, kind: 'maison', template: t.key, dueAt: due.toISOString() });
       go();
     } catch (e: any) {
-      setErr(e.message);
+      if (!handlePremium(e)) setErr(e.message);
       setBusy(null);
     }
   };

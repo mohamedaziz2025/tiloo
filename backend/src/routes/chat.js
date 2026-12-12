@@ -10,6 +10,8 @@ const { uploader, mediaUrl } = require('../services/upload');
 const { friendIds } = require('./videos');
 const tiloo = require('../services/tiloo');
 
+const { assertFeature } = require('../services/access');
+
 router.use(authenticate);
 
 const childMini = (c) => c && { id: c._id, firstName: c.firstName, avatar: c.avatar, color: c.color, kind: 'child' };
@@ -124,6 +126,7 @@ router.post(
   requireChild,
   wrap(async (req, res) => {
     const groupType = req.body.groupType === 'famille' ? 'famille' : 'amis';
+    if (groupType === 'amis') await assertFeature(req, 'friendGroups');
     const friends = (await friendIds(req.child._id)).map(String);
     const siblings = (await Child.find({ family: req.child.family, _id: { $ne: req.child._id } }).select('_id')).map((k) => String(k._id));
     const adults = (await User.find({ family: req.child.family }).select('_id')).map((u) => String(u._id));

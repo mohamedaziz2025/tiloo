@@ -1,10 +1,11 @@
 const router = require('express').Router();
 const { Circle, Post, Child, User } = require('../models');
 const { authenticate, requireAdult } = require('../middleware/auth');
+const { requireFeature } = require('../services/access');
 const { HttpError, wrap } = require('../utils');
 const { analyzeText } = require('../services/moderation');
 
-router.use(authenticate, requireAdult);
+router.use(authenticate, requireAdult, requireFeature('community'));
 
 const authorName = (u, pseudonym) => pseudonym || u?.pseudonym || (u?.name ? `${u.name.split(' ')[0]}` : 'Parent');
 

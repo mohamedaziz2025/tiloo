@@ -6,6 +6,7 @@ const usageSvc = require('../services/usage');
 const reelsSvc = require('../services/reels');
 const { THEME_SUGGESTIONS } = require('../seed/content');
 const realtime = require('../services/realtime');
+const { assertLimit, reelQuota } = require('../services/access');
 
 router.use(authenticate);
 
@@ -79,6 +80,7 @@ router.post(
   requireAdult,
   wrap(async (req, res) => {
     const child = await loadOwnChild(req, req.params.childId);
+    await assertLimit(req, 'reelSources', await Source.countDocuments({ child: child._id }));
     const r = await reelsSvc.addSources(child, req.body || {});
     if (r.error && !r.source && !r.added) throw new HttpError(400, r.error);
     const toSort = await Reel.countDocuments({ child: child._id, status: 'pending' });
@@ -181,7 +183,7 @@ router.post(
 
 async function quotaOf(child) {
   const usage = await usageSvc.today(child._id);
-  const quota = child.settings?.videoQuota || 15;
+  const quota = await reelQuota(child);
   const watched = (usage.videos?.length || 0) + (usage.reels?.length || 0);
   return { usage, quota, watched, remaining: Math.max(0, quota - watched) };
 }

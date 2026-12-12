@@ -8,6 +8,7 @@ import { KidButton, Loading } from '@/components/kid/ui';
 import ReelPlayer from '@/components/ReelPlayer';
 import Tiloo, { Reaction, WOLF_REACTIONS } from '@/components/Tiloo';
 import VideoCard from '@/components/VideoCard';
+import { kidCan } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { tap } from '@/lib/feedback';
 import { mmss, PLATFORM_LABEL, useNoCapture } from '@/lib/kid';
@@ -32,6 +33,8 @@ export default function Reels() {
   const [favs, setFavs] = useState<Record<string, boolean>>({});
   const [remaining, setRemaining] = useState<number | null>(null);
   const viewed = useRef<Set<string>>(new Set());
+  // Création ouverte : réglage du parent et formule de la famille.
+  const canCreate = child?.settings?.creation !== false && kidCan(child, 'videoCreation');
   useNoCapture(focused && child?.settings?.blockScreenshots !== false, 'reels');
 
   const load = useCallback(async (t = tab) => {
@@ -115,8 +118,8 @@ export default function Reels() {
         feed.ended || left === 0 ? endScreen : (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30, gap: 18 }}>
             <Tiloo size={130} mood="curious" />
-            <Text style={{ fontFamily: F.title, fontSize: 22, color: '#fff', textAlign: 'center' }}>{tab === 'friends' ? 'Pas encore de vidéo de tes amis. Et si tu en filmais une ?' : 'Tiloo prépare tes prochains reels !'}</Text>
-            {tab === 'friends' ? <KidButton label="Créer une vidéo" icon="camera" color={C.mandarine} onPress={() => router.push('/child/create')} /> : null}
+            <Text style={{ fontFamily: F.title, fontSize: 22, color: '#fff', textAlign: 'center' }}>{tab === 'friends' ? (canCreate ? 'Pas encore de vidéo de tes amis. Et si tu en filmais une ?' : 'Pas encore de vidéo de tes amis.') : 'Tiloo prépare tes prochains reels !'}</Text>
+            {tab === 'friends' && canCreate ? <KidButton label="Créer une vidéo" icon="camera" color={C.mandarine} onPress={() => router.push('/child/create')} /> : null}
           </View>
         )
       ) : (
@@ -211,7 +214,7 @@ export default function Reels() {
             <View key={i} style={{ width: 9, height: 3, borderRadius: 2, backgroundColor: i < Math.round(((quota - left) / quota) * dashes) ? 'rgba(255,255,255,0.35)' : '#fff' }} />
           ))}
         </View>
-        {child?.settings?.creation !== false ? (
+        {canCreate ? (
           <Pressable accessibilityLabel="Créer une vidéo" onPress={() => router.push('/child/create')} style={{ position: 'absolute', right: 0, top: 2, width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(14,16,36,0.55)', alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="plus" size={22} color="#fff" stroke={2.6} />
           </Pressable>

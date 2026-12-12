@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from '@/components/Icon';
 import { Bubble, KidButton, kt } from '@/components/kid/ui';
 import Tiloo from '@/components/Tiloo';
+import { kidCan } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { useSession } from '@/lib/childSession';
 import { tap } from '@/lib/feedback';
@@ -21,11 +22,13 @@ const IDEAS = [
 export default function Create() {
   const { child } = useAuth();
   const session = useSession();
-  if (child && child.settings?.creation === false) {
+  // Fermée par le parent (pause) ou par la formule de la famille (pas encore ouverte).
+  const paused = child?.settings?.creation === false;
+  if (child && (paused || !kidCan(child, 'videoCreation'))) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: session.bg, alignItems: 'center', justifyContent: 'center', padding: 30, gap: 16 }}>
         <Tiloo size={150} mood="thinking" />
-        <Text style={[kt.h2, { textAlign: 'center' }]}>La création de vidéos fait une pause pour le moment.</Text>
+        <Text style={[kt.h2, { textAlign: 'center' }]}>{paused ? 'La création de vidéos fait une pause pour le moment.' : 'La création de vidéos n’est pas encore ouverte pour toi. Demande à tes parents !'}</Text>
         <KidButton label="Aller jouer" icon="gamepad" color={C.menthe} onPress={() => router.replace('/child/games')} />
       </SafeAreaView>
     );

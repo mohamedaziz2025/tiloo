@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import Icon from '@/components/Icon';
 import { Card, Chip, ErrorText, Field, PButton, PHeader, PScreen, pt, Section, Stepper, ToggleRow } from '@/components/parent/ui';
+import { handlePremium, PremiumGate } from '@/components/parent/Premium';
 import { useAuth } from '@/lib/auth';
 import { useParent } from '@/lib/parentCtx';
 import { C, F } from '@/lib/theme';
@@ -17,8 +18,13 @@ const KINDS = [
   { v: 'riddle', l: 'Devinette sonore', title: 'Devinette sonore', instruction: '' },
 ];
 
-// 64 · Défier mon enfant : défi dans la conversation familiale, trophées, surprise réelle facultative ; vous validez la preuve.
+// Réservé aux formules qui incluent les défis.
 export default function ChallengeNew() {
+  return <PremiumGate feature="challenges" title="Défier mon enfant"><ChallengeNewContent /></PremiumGate>;
+}
+
+// 64 · Défier mon enfant : défi dans la conversation familiale, trophées, surprise réelle facultative ; vous validez la preuve.
+function ChallengeNewContent() {
   const { adult, profile } = useAuth();
   const { childId, bump } = useParent();
   const kids = profile?.children || [];
@@ -52,7 +58,7 @@ export default function ChallengeNew() {
       bump();
       router.back();
     } catch (e: any) {
-      setErr(e.message);
+      if (!handlePremium(e)) setErr(e.message);
       setBusy(false);
     }
   };

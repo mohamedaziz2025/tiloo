@@ -3,6 +3,7 @@ const { Child, Mission, Note, Challenge, Friendship, Video, Conversation, Messag
 const { authenticate, requireChild } = require('../middleware/auth');
 const { HttpError, wrap, dayKey } = require('../utils');
 const usageSvc = require('../services/usage');
+const { accessOf, reelQuota, FREE_SUBJECTS } = require('../services/access');
 const { OFFSCREEN_IDEAS } = require('../services/catalog');
 const { uploader, mediaUrl } = require('../services/upload');
 const realtime = require('../services/realtime');
@@ -65,7 +66,16 @@ const publicChild = (c) => ({
   },
 });
 
-router.get('/me', wrap(async (req, res) => res.json(publicChild(req.child))));
+// Profil + fonctions ouvertes par la formule de la famille (pour masquer ce qui est fermé).
+async function childOut(c) {
+  const a = await accessOf(c.family);
+  const out = publicChild(c);
+  out.settings.videoQuota = await reelQuota(c);
+  out.access = { ...a.features, freeSubjects: FREE_SUBJECTS };
+  return out;
+}
+
+router.get('/me', wrap(async (req, res) => res.json(await childOut(req.child))));
 
 router.patch(
   '/me',
@@ -91,7 +101,7 @@ router.patch(
     await c.save();
     if (welcome) await stars.award(c._id, welcome, 'welcome', 'Bienvenue dans Tiloo');
     const fresh = welcome ? await Child.findById(c._id) : c;
-    res.json(publicChild(fresh));
+    res.json(await childOut(fresh));
   })
 );
 
@@ -139,7 +149,7 @@ router.get(
     const cap = c.settings?.games?.dailyCap ?? 60;
     const per = c.settings?.games?.starsPerAnswer ?? 3;
     res.json({
-      child: publicChild(c),
+      child: await childOut(c),
       state,
       goal: await goalOf(c),
       missions: missions.map((m) => ({ id: m._id, title: m.title, kind: m.kind, template: m.template, stars: m.stars, status: m.status, due: dueText(m), announced: !!m.announcedAt, proofRequired: m.proofRequired })),

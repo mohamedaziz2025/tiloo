@@ -17,6 +17,12 @@ export function ago(date?: string | Date | null) {
   return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: TZ }).format(new Date(date));
 }
 
+// « 12 janvier 2027 ».
+export function dateLabel(date?: string | Date | null) {
+  if (!date) return '';
+  return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: TZ }).format(new Date(date));
+}
+
 export function hour(date?: string | Date | null) {
   if (!date) return '';
   return new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: TZ }).format(new Date(date)).replace(':', ' h ');

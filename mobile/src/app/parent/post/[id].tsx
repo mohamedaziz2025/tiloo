@@ -2,12 +2,18 @@ import { useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Card, ErrorText, Field, Loader, notify, PButton, PHeader, PScreen, pt, Tag } from '@/components/parent/ui';
+import { PremiumGate } from '@/components/parent/Premium';
 import { useAuth } from '@/lib/auth';
 import { ago } from '@/lib/format';
 import { C } from '@/lib/theme';
 import { useApi } from '@/lib/useApi';
 
+// Réservé aux formules qui incluent les cercles de parents.
 export default function Post() {
+  return <PremiumGate feature="community" title="Discussion"><PostContent /></PremiumGate>;
+}
+
+function PostContent() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { adult } = useAuth();
   const { data, reload } = useApi<any>(adult, `/community/posts/${id}`);

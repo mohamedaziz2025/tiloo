@@ -2,12 +2,18 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Card, Chip, ErrorText, Field, PButton, PHeader, PScreen, pt, Section, Segmented } from '@/components/parent/ui';
+import { PremiumGate } from '@/components/parent/Premium';
 import { useAuth } from '@/lib/auth';
 import { C } from '@/lib/theme';
 import { useApi } from '@/lib/useApi';
 
-// 76 · Nouvelle question : rédaction, choix du cercle, pseudonyme. Rappel : pas de photo ni de nom d'enfant.
+// Réservé aux formules qui incluent les cercles de parents.
 export default function QuestionNew() {
+  return <PremiumGate feature="community" title="Nouvelle publication"><QuestionNewContent /></PremiumGate>;
+}
+
+// 76 · Nouvelle question : rédaction, choix du cercle, pseudonyme. Rappel : pas de photo ni de nom d'enfant.
+function QuestionNewContent() {
   const { circle: initial } = useLocalSearchParams<{ circle?: string }>();
   const { adult, profile } = useAuth();
   const { data } = useApi<any>(adult, '/community/circles');

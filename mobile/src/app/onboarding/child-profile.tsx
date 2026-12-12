@@ -2,8 +2,10 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import Icon from '@/components/Icon';
+import { handlePremium, showPlans } from '@/components/parent/Premium';
 import Shell from '@/components/parent/Shell';
 import { ErrorText, Field, PButton, pt } from '@/components/parent/ui';
+import { limitLabel, useAccess } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { C, CHILD_COLORS, F } from '@/lib/theme';
 
@@ -25,6 +27,10 @@ export default function ChildProfile() {
   const age = date && !Number.isNaN(date.getTime()) ? Math.floor((Date.now() - date.getTime()) / (365.25 * 86400000)) : null;
   const g = grade || (age ? gradeFor(age) : null);
   const valid = firstName.trim() && age !== null && age >= 7 && age <= 15 && g;
+  // Place pour un enfant de plus après celui-ci ? (limite de la formule)
+  const { limit, summary } = useAccess();
+  const max = limit('maxChildren');
+  const room = max === null || (profile?.children?.length || 0) + added.length + 1 < max;
   const save = async () => {
     const count = (profile?.children?.length || 0) + added.length;
     const child = await adult.post('/children', { firstName: firstName.trim(), birthDate: date!.toISOString(), grade: g, color: CHILD_COLORS[count % CHILD_COLORS.length] });
@@ -42,7 +48,7 @@ export default function ChildProfile() {
       setYy('');
       setGrade(null);
     } catch (e: any) {
-      setErr(e.message);
+      if (!handlePremium(e)) setErr(e.message);
     } finally {
       setBusy(false);
     }
@@ -55,7 +61,7 @@ export default function ChildProfile() {
       await refreshProfile();
       router.replace({ pathname: '/onboarding/sources', params: { id: (added[0] || first)._id } });
     } catch (e: any) {
-      setErr(e.message);
+      if (!handlePremium(e)) setErr(e.message);
     } finally {
       setBusy(false);
     }
@@ -88,10 +94,17 @@ export default function ChildProfile() {
         <Icon name="shieldCheck" size={18} color={C.citronDark} />
         <Text style={[pt.body, { flex: 1, fontSize: 13 }]}>Seul le prénom est demandé. Jamais le nom de famille ni l’école.</Text>
       </View>
-      <Pressable disabled={!valid || busy} onPress={another} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, opacity: valid ? 1 : 0.5 }}>
-        <Icon name="plus" size={16} color={C.info} />
-        <Text style={{ fontFamily: F.pSemi, fontSize: 14, color: C.info }}>Ajouter un autre enfant</Text>
-      </Pressable>
+      {room ? (
+        <Pressable disabled={!valid || busy} onPress={another} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, opacity: valid ? 1 : 0.5 }}>
+          <Icon name="plus" size={16} color={C.info} />
+          <Text style={{ fontFamily: F.pSemi, fontSize: 14, color: C.info }}>Ajouter un autre enfant</Text>
+        </Pressable>
+      ) : (
+        <Pressable onPress={showPlans} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Icon name="lock" size={16} color={C.muted} />
+          <Text style={[pt.muted, { flex: 1 }]}>Formule {summary?.plan.name} : {limitLabel(max, 'enfant(s)')} au maximum. <Text style={{ fontFamily: F.pSemi, color: C.info }}>Voir les formules</Text></Text>
+        </Pressable>
+      )}
       <ErrorText text={err} />
     </Shell>
   );

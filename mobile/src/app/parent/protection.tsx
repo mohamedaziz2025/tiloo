@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import Icon from '@/components/Icon';
+import { ReelCapHint } from '@/components/parent/Premium';
 import { Card, Loader, PHeader, PScreen, pt, Segmented, Stepper, ToggleRow } from '@/components/parent/ui';
 import { useAuth } from '@/lib/auth';
 import { C, F } from '@/lib/theme';
@@ -62,6 +63,7 @@ export default function Protection() {
         </View>
         <Stepper value={s.videoQuota || 15} onChange={(v) => save({ videoQuota: v })} step={5} min={5} max={40} />
       </Card>
+      <ReelCapHint quota={s.videoQuota || 15} />
       <Text style={[pt.muted, { marginTop: 10, fontFamily: F.p }]}>Les changements s’appliquent tout de suite sur l’appareil de {data.firstName}.</Text>
     </PScreen>
   );

@@ -9,4 +9,7 @@ module.exports = {
   publicUrl: process.env.PUBLIC_URL || '',
   seedOnStart: process.env.SEED_ON_START !== '0',
   timezone: process.env.TZ || 'Europe/Paris',
+  // Premier compte du dashboard admin (créé au démarrage s'il n'existe pas).
+  adminEmail: process.env.ADMIN_EMAIL || '',
+  adminPassword: process.env.ADMIN_PASSWORD || '',
 };

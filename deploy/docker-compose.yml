@@ -3,6 +3,7 @@
 #   api (HTTP direct)         : http://72.62.71.97:8110/api
 #   web (export Expo)         : 127.0.0.1:8111 (derrière nginx)
 #   expo (Metro pour Expo Go) : exps://tiloo-expo.72-62-71-97.sslip.io (nginx de l'hôte, lien fixe)
+#   admin (dashboard web)     : https://tiloo.72-62-71-97.sslip.io/admin/ → 127.0.0.1:8113
 # MongoDB n'est pas exposé hors du réseau Docker du projet.
 name: tiloo
 
@@ -45,6 +46,14 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:${WEB_PORT:-8111}:80"
+    networks: [tiloo]
+
+  # Dashboard web de l'équipe Tiloo (fichiers statiques, l'API reste sur /api).
+  admin:
+    build: ../admin
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${ADMIN_PORT:-8113}:80"
     networks: [tiloo]
 
   expo:

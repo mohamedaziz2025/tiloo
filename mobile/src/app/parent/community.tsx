@@ -3,12 +3,18 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Icon from '@/components/Icon';
 import { Card, Field, Loader, PButton, PHeader, PScreen, pt, Row, Section, Tag } from '@/components/parent/ui';
+import { PremiumGate } from '@/components/parent/Premium';
 import { useAuth } from '@/lib/auth';
 import { C } from '@/lib/theme';
 import { useApi } from '@/lib/useApi';
 
-// 74 · Communauté : cercles par thème et par âge, cercles rejoints, suggestions selon l'âge des enfants.
+// Réservé aux formules qui incluent les cercles de parents.
 export default function Community() {
+  return <PremiumGate feature="community" title="Communauté"><CommunityContent /></PremiumGate>;
+}
+
+// 74 · Communauté : cercles par thème et par âge, cercles rejoints, suggestions selon l'âge des enfants.
+function CommunityContent() {
   const { adult } = useAuth();
   const { data, reload } = useApi<any>(adult, '/community/circles');
   const weekly = useApi<any[]>(adult, '/advice/weekly').data;

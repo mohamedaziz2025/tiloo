@@ -8,6 +8,7 @@ const alerts = require('../services/alerts');
 const { analyzeVideo } = require('../services/moderation');
 const { uploader, mediaUrl, removeMedia } = require('../services/upload');
 const realtime = require('../services/realtime');
+const { assertFeature, reelQuota } = require('../services/access');
 
 router.use(authenticate);
 
@@ -46,7 +47,7 @@ router.get(
     const c = req.child;
     const tab = req.query.tab === 'friends' ? 'friends' : 'tiloo';
     const usage = await usageSvc.today(c._id);
-    const quota = c.settings?.videoQuota || 15;
+    const quota = await reelQuota(c);
     const watched = usage.videos.map(String);
     // Quota commun aux reels « Pour toi » et aux vidéos des amis.
     const remaining = Math.max(0, quota - watched.length - (usage.reels?.length || 0));
@@ -116,7 +117,7 @@ router.post(
     const v = await Video.findById(req.params.id);
     if (!v || v.status !== 'published') throw new HttpError(404, 'Vidéo introuvable');
     const usage = await usageSvc.today(c._id);
-    const quota = c.settings?.videoQuota || 15;
+    const quota = await reelQuota(c);
     const already = usage.videos.map(String).includes(String(v._id));
     if (!already) {
       if (usage.videos.length + (usage.reels?.length || 0) >= quota) return res.json({ remaining: 0, ended: true });
@@ -251,6 +252,12 @@ router.post(
     req.file = req.files?.file?.[0];
     const voice = req.files?.voice?.[0];
     if (c.settings?.creation?.enabled === false) throw new HttpError(403, 'La création de vidéos n’est pas ouverte pour le moment');
+    try {
+      await assertFeature(req, 'videoCreation');
+    } catch (e) {
+      for (const f of Object.values(req.files || {}).flat()) require('fs').unlink(f.path, () => {});
+      throw e;
+    }
     const meta = typeof req.body.meta === 'string' ? JSON.parse(req.body.meta) : req.body;
     const draft = !!meta.draft;
     if (!req.file && !meta.id) throw new HttpError(400, 'Vidéo manquante');

@@ -6,6 +6,7 @@ import Avatar from '@/components/Avatar';
 import Icon from '@/components/Icon';
 import { ErrorText } from '@/components/parent/ui';
 import Tiloo from '@/components/Tiloo';
+import { useAccess } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { tap } from '@/lib/feedback';
 import { useLayout } from '@/lib/layout';
@@ -18,6 +19,9 @@ export default function Who() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const kids = profile?.children || [];
+  // Écran vu par les enfants : pas de formule ici, l'ajout disparaît simplement quand la formule est pleine.
+  const max = useAccess().limit('maxChildren');
+  const canAdd = profile?.user?.role === 'parent' && (max === null || kids.length < max);
   const enter = async (c: any) => {
     tap();
     setBusy(c._id);
@@ -49,7 +53,7 @@ export default function Who() {
               </Pressable>
             ))}
           </View>
-          {profile?.user?.role === 'parent' ? (
+          {canAdd ? (
             <Pressable onPress={() => router.push('/onboarding/child-profile')} style={{ minHeight: 48, borderRadius: 16, borderWidth: 2, borderStyle: 'dashed', borderColor: '#E6CFAF', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
               <Icon name="plus" size={18} color={C.encre} />
               <Text style={{ fontFamily: F.kidBold, fontSize: 15, color: C.encre }}>Ajouter un enfant</Text>

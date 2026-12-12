@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 import Icon from '@/components/Icon';
+import { limitLabel, useAccess } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { C, F, PLATFORM } from '@/lib/theme';
 import { useApi } from '@/lib/useApi';
+import { handlePremium, showPlans } from './Premium';
 import { Card, Chip, ErrorText, pt } from './ui';
 
 // Détection de la plateforme pendant la saisie (le serveur refait la vérification).
@@ -48,12 +50,17 @@ export default function SourcesEditor({ childId, firstName }: { childId: string;
       else if (r.source?.status === 'waiting' && r.source?.note) setWarn(r.source.note);
       reload();
     } catch (e: any) {
-      setErr(e.message);
+      if (!handlePremium(e)) setErr(e.message);
     } finally {
       setBusy(null);
     }
   };
   const have = new Set((data?.sources || []).map((s: any) => String(s.handle || '').toLowerCase()));
+  // Sources permises par la formule (par enfant) : le compteur l'indique avant d'essayer.
+  const { limit, summary } = useAccess();
+  const max = limit('reelSources');
+  const count = data?.sources?.length || 0;
+  const full = max !== null && !!data && count >= max;
   return (
     <View style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
@@ -78,10 +85,16 @@ export default function SourcesEditor({ childId, firstName }: { childId: string;
       {msg ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: C.okBg, borderRadius: 12, padding: 12 }}><Icon name="check" size={18} color={C.ok} /><Text style={[pt.body, { flex: 1 }]}>{msg}</Text></View> : null}
       {warn ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: C.watchBg, borderRadius: 12, padding: 12 }}><Icon name="info" size={18} color={C.watch} /><Text style={[pt.body, { flex: 1 }]}>{warn}</Text></View> : null}
       <ErrorText text={err} />
+      {full ? (
+        <Pressable onPress={showPlans} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: C.tintLavande, borderRadius: 12, padding: 12 }}>
+          <Icon name="lock" size={18} color={C.lavandeDark} />
+          <Text style={[pt.body, { flex: 1 }]}>Votre formule {summary?.plan.name} permet {limitLabel(max, 'source(s)')} par enfant : c’est complet. <Text style={{ fontFamily: F.pSemi, color: C.info }}>Voir les formules</Text></Text>
+        </Pressable>
+      ) : null}
 
       {data?.sources?.length ? (
         <Card padded={false}>
-          <Text style={[pt.semi, { padding: 14, paddingBottom: 6 }]}>Vos sources · {data.sources.length}</Text>
+          <Text style={[pt.semi, { padding: 14, paddingBottom: 6 }]}>Vos sources · {max === null ? count : `${count} sur ${max}`}</Text>
           {data.sources.map((s: any) => {
             const p = PLATFORM[s.platform] || PLATFORM.links;
             return (

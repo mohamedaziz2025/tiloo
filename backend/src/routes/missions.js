@@ -9,6 +9,8 @@ const { goalOf, goalPhrase } = require('../services/goal');
 const stars = require('../services/stars');
 const alerts = require('../services/alerts');
 const realtime = require('../services/realtime');
+const { assertFeature, assertLimit } = require('../services/access');
+const fs = require('fs');
 
 router.use(authenticate);
 
@@ -190,6 +192,7 @@ router.post(
   '/quiz-preview',
   requireAdult,
   wrap(async (req, res) => {
+    await assertFeature(req, 'lessonMissions');
     let grade = req.body.grade;
     if (!grade && req.body.child) grade = (await loadOwnChild(req, req.body.child)).grade;
     res.json({ questions: lessonQuiz({ subject: req.body.subject, title: req.body.title || '', grade, n: Number(req.body.n) || 5 }) });
@@ -207,6 +210,15 @@ router.post(
     const b = typeof req.body.meta === 'string' ? JSON.parse(req.body.meta) : req.body || {};
     const { children, child, kind = 'maison', template = 'autre', title, dueAt, dueText: due, recurrence = 'none', days = [], subject, lesson = {}, quiz = [], steps } = b;
     const ids = children?.length ? children : [child];
+    // Formule de la famille : types de missions et nombre de missions en cours par enfant.
+    try {
+      if (kind === 'lecon') await assertFeature(req, 'lessonMissions');
+      if (kind === 'custom') await assertFeature(req, 'customMissions');
+      for (const id of ids) await assertLimit(req, 'activeMissions', await Mission.countDocuments({ child: id, family: req.familyId, status: { $in: ['todo', 'submitted'] } }));
+    } catch (e) {
+      for (const f of Object.values(req.files || {}).flat()) fs.unlink(f.path, () => {});
+      throw e;
+    }
     const tpl = MISSION_TEMPLATES.find((t) => t.key === template);
     const photos = (req.files?.photos || []).map((f) => mediaUrl('lessons', f.filename));
     const pdf = req.files?.pdf?.[0];

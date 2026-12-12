@@ -1,7 +1,7 @@
 const jwt = require('jsonwebtoken');
 const config = require('../config');
 const { HttpError } = require('../utils');
-const { User, Child } = require('../models');
+const { User, Child, Family } = require('../models');
 
 function sign(payload, expiresIn = '90d') {
   return jwt.sign(payload, config.jwtSecret, { expiresIn });
@@ -33,8 +33,13 @@ async function authenticate(req, _res, next) {
     } else {
       const user = await User.findById(payload.sub);
       if (!user) throw new HttpError(401, 'Compte introuvable');
+      if (user.disabledAt) throw new HttpError(401, 'Ce compte est suspendu. Écrivez à aide@tiloo.app');
       req.user = user;
       req.familyId = user.family ? String(user.family) : null;
+    }
+    // Famille suspendue par l'équipe Tiloo : plus aucun accès, enfants compris.
+    if (req.familyId && (await Family.exists({ _id: req.familyId, suspendedAt: { $ne: null } }))) {
+      throw new HttpError(401, 'Cette famille est suspendue. Écrivez à aide@tiloo.app');
     }
     req.auth = payload;
     next();
@@ -46,6 +51,7 @@ async function authenticate(req, _res, next) {
 const requireAdult = (req, _res, next) => (req.user ? next() : next(new HttpError(403, 'Espace réservé aux adultes')));
 const requireParent = (req, _res, next) =>
   req.user && req.user.role === 'parent' ? next() : next(new HttpError(403, 'Réservé aux parents'));
+const requireAdmin = (req, _res, next) => (req.user && req.user.role === 'admin' ? next() : next(new HttpError(403, 'Réservé à l’équipe Tiloo')));
 const requireChild = (req, _res, next) => (req.child ? next() : next(new HttpError(403, 'Réservé à l’espace enfant')));
 
 // Vérifie qu'un enfant appartient bien à la famille de l'adulte connecté.
@@ -55,4 +61,4 @@ async function loadOwnChild(req, id) {
   return child;
 }
 
-module.exports = { sign, authenticate, requireAdult, requireParent, requireChild, loadOwnChild, readToken };
+module.exports = { sign, authenticate, requireAdult, requireParent, requireAdmin, requireChild, loadOwnChild, readToken };

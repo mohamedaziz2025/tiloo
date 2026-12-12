@@ -27,6 +27,10 @@ function start() {
   const settle = () => require('../routes/play').settleExpired().catch((e) => console.error('[cleanup] défis', e.message));
   setTimeout(settle, 20000).unref();
   setInterval(settle, 3600 * 1000).unref();
+  // Abonnements arrivés à échéance : retour à la formule gratuite.
+  const expire = () => require('./access').expireSubscriptions().catch((e) => console.error('[cleanup] abonnements', e.message));
+  setTimeout(expire, 10000).unref();
+  setInterval(expire, 15 * 60 * 1000).unref();
 }
 
 module.exports = { start, purgeProofs };

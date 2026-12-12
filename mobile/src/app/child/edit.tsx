@@ -9,8 +9,9 @@ import { confirmAction } from '@/components/parent/ui';
 import { SimplePlayer, FILTERS } from '@/components/VideoCard';
 import { HoldToRecord } from '@/components/Voice';
 import { useAuth } from '@/lib/auth';
+import { useSession } from '@/lib/childSession';
 import { draft } from '@/lib/draft';
-import { tap } from '@/lib/feedback';
+import { tap, warn } from '@/lib/feedback';
 import { ORIGIN } from '@/lib/config';
 import { C, F } from '@/lib/theme';
 
@@ -58,6 +59,7 @@ function MusicSheet({ value, onPick, onClose }: { value?: string; onPick: (k?: s
 // 26 · Montage : stickers, texte, musique, couleurs, voix off, découpe simple. Annuler toujours visible.
 export default function Edit() {
   const { kid, childToken } = useAuth();
+  const session = useSession();
   const d = draft.get();
   const [decor, setDecor] = useState<any>(d?.decor || { stickers: [] });
   const [voiceUri, setVoiceUri] = useState<string | undefined>(d?.voiceUri);
@@ -84,7 +86,10 @@ export default function Edit() {
       await kid.upload('/videos', 'file', d.uri && !d.uri.startsWith('/api') ? { uri: d.uri, name: 'video.mp4', type: 'video/mp4' } : null, { meta: { id: d.id, draft: true, title: d.title, idea: d.idea, duration, decor } });
       draft.clear();
       router.replace('/child/my-videos');
-    } catch {
+    } catch (e: any) {
+      // Brouillon refusé (création fermée, réseau…) : Tiloo le dit au lieu de rester muet.
+      warn();
+      session.pushToast(e.message, 'tiloo');
       setSaving(false);
     }
   };

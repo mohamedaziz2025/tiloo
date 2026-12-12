@@ -3,12 +3,18 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import Icon from '@/components/Icon';
 import { Card, Loader, PButton, PHeader, PScreen, pt, Tag } from '@/components/parent/ui';
+import { PremiumGate } from '@/components/parent/Premium';
 import { useAuth } from '@/lib/auth';
 import { C } from '@/lib/theme';
 import { useApi } from '@/lib/useApi';
 
-// 78 · Fiche conseil : contenu court, auteur et métier, activité à faire ensemble. Enregistrer pour plus tard.
+// Réservé aux formules qui incluent les conseils d’experts.
 export default function AdviceSheet() {
+  return <PremiumGate feature="community" title="Conseil"><AdviceSheetContent /></PremiumGate>;
+}
+
+// 78 · Fiche conseil : contenu court, auteur et métier, activité à faire ensemble. Enregistrer pour plus tard.
+function AdviceSheetContent() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { adult } = useAuth();
   const { data: a, setData } = useApi<any>(adult, `/advice/${id}`);

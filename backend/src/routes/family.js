@@ -22,7 +22,7 @@ router.patch(
   wrap(async (req, res) => {
     const family = await Family.findById(req.familyId);
     if (req.body.name) family.name = req.body.name;
-    if (req.body.plan) family.plan = req.body.plan;
+    // La formule ne se change plus ici : demande via /api/subscription, activation par l'admin.
     await family.save();
     res.json(family);
   })

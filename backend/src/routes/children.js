@@ -6,6 +6,7 @@ const { PRESETS, presetForAge, summary } = require('../services/presets');
 const { THEMES, GAMES } = require('../services/catalog');
 const usageSvc = require('../services/usage');
 const realtime = require('../services/realtime');
+const { assertLimit } = require('../services/access');
 
 router.use(authenticate, requireAdult);
 
@@ -36,6 +37,7 @@ router.post(
     const { firstName, grade, color, avatar, passions } = req.body || {};
     if (!firstName) throw new HttpError(400, 'Le prénom est requis');
     const count = await Child.countDocuments({ family: req.familyId });
+    await assertLimit(req, 'maxChildren', count);
     // Date de naissance complète (jj/mm/aaaa) ou seulement l'année.
     const birthDate = req.body.birthDate ? new Date(req.body.birthDate) : undefined;
     const birthYear = birthDate && !Number.isNaN(birthDate.getTime()) ? birthDate.getFullYear() : Number(req.body.birthYear) || undefined;

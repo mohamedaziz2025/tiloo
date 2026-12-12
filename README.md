@@ -4,13 +4,15 @@ Le réseau social fermé des 8-14 ans : le parent choisit ce que l'enfant regard
 
 - `mobile/` : application Expo (React Native, SDK 58, Expo Router) — iOS, Android et web.
 - `backend/` : API Node.js + Express + MongoDB (Mongoose) + Socket.io.
-- `deploy/` : déploiement Docker sur le serveur (MongoDB, API, web, Metro pour Expo Go) et site nginx.
+- `admin/` : dashboard web de l'équipe Tiloo (Vite + React), servi sous `/admin/`.
+- `deploy/` : déploiement Docker sur le serveur (MongoDB, API, web, admin, Metro pour Expo Go) et site nginx.
 
 ## En ligne
 
 | Quoi | Adresse |
 | --- | --- |
 | App web + API (HTTPS) | https://tiloo.72-62-71-97.sslip.io |
+| Dashboard admin | https://tiloo.72-62-71-97.sslip.io/admin/ |
 | API (santé) | https://tiloo.72-62-71-97.sslip.io/api/health |
 | API en HTTP direct | http://72.62.71.97:8110/api |
 | Expo Go (Metro) | `exps://tiloo-expo.72-62-71-97.sslip.io` (lien fixe, servi en HTTPS par nginx) — QR : https://tiloo.72-62-71-97.sslip.io/download/expo-go-qr.png |
@@ -36,6 +38,23 @@ Les sources d'exemple sont fictives : leurs reels sont produits par Tiloo (fond 
 
 Codes amis : Léa `LEA8K2`, Adam `ADM5Q9`, Inès `INE7T3`, Noé `NOE4H6`, Sami `SAM9P4`, Noah `NOA2X8`, Maya `MAY3R7`.
 
+## Dashboard admin et abonnements
+
+Le dashboard (`/admin/`) donne à l'équipe Tiloo l'accès à toute la plateforme :
+
+- **Tableau de bord** : familles, enfants, abonnés, revenu mensuel, demandes à traiter, alertes, inscriptions sur 30 jours.
+- **Abonnements** : les demandes des parents (à activer à réception du paiement ou à refuser), les abonnements en cours (prolonger, changer la date de fin, annuler) et l'historique. On peut aussi attribuer directement une formule à une famille (offerte, payée hors de l'app…).
+- **Formules et accès** : l'admin crée les formules, fixe leurs prix et leur période (mois, an, une fois), puis coche dans une grille les fonctions que chacune ouvre et ses limites (profils enfants, missions en cours, sources et reels par jour). Les changements s'appliquent tout de suite.
+- **Familles, comptes adultes, enfants** : recherche, fiches complètes, renommer, suspendre (toute la famille ou un compte), nouveau mot de passe, retrait du code parent, ajustement des étoiles, suppression.
+- **Modération** : alertes de toutes les familles, vidéos des enfants, messages signalés ou repérés (les conversations restent privées), publications de la communauté.
+- **Conseils éducatifs** et **administrateurs**.
+
+Fonctions réservables à une formule (vérifiées par l'API, `backend/src/services/access.js`) : missions Leçon, missions sur mesure, toutes les matières des jeux scolaires, défis, groupes d'amis, vidéos créées par l'enfant, communauté et conseils, localisation, plus quatre limites chiffrées. Le contrôle parental, les alertes et la sécurité restent gratuits pour tous. Sans abonnement actif, une famille a la formule gratuite ; un abonnement arrivé à échéance la fait repasser en gratuit automatiquement.
+
+Formules créées au premier démarrage (modifiables) : Gratuite (1 enfant, missions sur mesure, 3 missions en cours, 3 sources, 5 reels par jour), Famille (6,99 € / mois, 4 enfants, tout ouvert), Famille annuelle (69,90 € / an). Les familles qui avaient déjà choisi une formule dans l'app la gardent, sans date de fin, à 0 € (« reprise »).
+
+Premier administrateur : `ADMIN_EMAIL` et `ADMIN_PASSWORD` (créé au démarrage s'il n'existe pas), ou `npm run admin -- <email> <mot de passe>` dans `backend/`.
+
 ## Lancer en local
 
 ```bash
@@ -44,6 +63,11 @@ cd backend
 cp .env.example .env
 npm install
 npm run dev            # http://localhost:4000/api
+
+# Dashboard admin (http://localhost:5174/admin/, /api relayé vers localhost:4000)
+cd admin
+npm install
+npm run dev
 
 # App
 cd mobile
@@ -93,4 +117,4 @@ EXPO_TOKEN=… npx eas-cli@latest build -p android --profile preview
 - Analyse image/son par un prestataire spécialisé : point d'extension `analyzeVideo()` dans `backend/src/services/moderation.js` et `analyzeReel()` dans `backend/src/services/reels.js` (l'analyse actuelle porte sur les titres, descriptions et comptes).
 - Récupération automatique des comptes TikTok et Instagram : il faut leurs interfaces officielles (accès développeur). En attendant, le parent colle les liens des reels ; les chaînes YouTube sont lues par leur flux public.
 - Validation juridique (reels externes, cible 8-14 ans) avant toute ouverture au public.
-- Paiement des abonnements via les boutiques.
+- Paiement en ligne des abonnements (boutiques ou prestataire de paiement) : aujourd'hui le parent envoie une demande depuis l'app et l'équipe l'active dans le dashboard à réception du paiement.

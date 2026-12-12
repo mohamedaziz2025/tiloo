@@ -3,6 +3,7 @@ import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Icon from '@/components/Icon';
 import { Card, Loader, PButton, PHeader, PScreen, pt, Tag } from '@/components/parent/ui';
+import { PremiumGate } from '@/components/parent/Premium';
 import { useAuth } from '@/lib/auth';
 import { ago } from '@/lib/format';
 import { C, F } from '@/lib/theme';
@@ -14,8 +15,13 @@ const KIND: Record<string, { label: string; color: string; bg: string }> = {
   poll: { label: 'Sondage', color: C.mandarineDark, bg: C.tintMandarine },
 };
 
-// 75 · Discussion d'un cercle : questions, réponses, sondages ; réponses d'experts mises en avant, signalement.
+// Réservé aux formules qui incluent les cercles de parents.
 export default function Circle() {
+  return <PremiumGate feature="community" title="Cercle"><CircleContent /></PremiumGate>;
+}
+
+// 75 · Discussion d'un cercle : questions, réponses, sondages ; réponses d'experts mises en avant, signalement.
+function CircleContent() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { adult } = useAuth();
   const { data, reload } = useApi<any>(adult, `/community/circles/${id}/posts`);

@@ -1,7 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { Text, View } from 'react-native';
+import { PremiumTag } from '@/components/parent/Premium';
 import { Card, confirmAction, Loader, PButton, PHeader, PScreen, pt, Row, Section, ToggleRow } from '@/components/parent/ui';
+import { useAccess } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { C } from '@/lib/theme';
 import { useChildSettings } from '@/lib/useChildSettings';
@@ -11,6 +13,7 @@ export default function ChildSettings() {
   const { id, onboarding } = useLocalSearchParams<{ id: string; onboarding?: string }>();
   const { adult, refreshProfile } = useAuth();
   const { child, s, save, preset } = useChildSettings(id);
+  const { can } = useAccess();
   if (!child || !s) return <PScreen header={<PHeader title="Réglages" />}><Loader /></PScreen>;
   const m = s.messaging;
   return (
@@ -20,9 +23,9 @@ export default function ChildSettings() {
         <Row icon="shield" iconColor={C.nuit} iconBg={C.brume} title="Protection" subtitle={`Filtre lumière bleue : ${({ never: 'jamais', evening: 'le soir', always: 'toujours' } as any)[s.blueLight || 'evening']} · captures ${s.blockScreenshots === false ? 'autorisées' : 'bloquées'} · ${s.videoQuota} reels par jour`} onPress={() => router.push({ pathname: '/parent/protection', params: { child: id } })} />
         <Row icon="playCircle" iconColor={C.lagonDark} iconBg={C.tintLagon} title="Reels : sources et sélection" subtitle="Chaînes et liens, tri par swipe, reels validés" onPress={() => router.push({ pathname: '/parent/source-new', params: { child: id } })} />
         <Row icon="gamepad" iconColor={C.mentheDark} iconBg={C.tintMenthe} title="Barème des jeux" subtitle={`${s.games?.starsPerAnswer ?? 3} étoiles par bonne réponse, ${s.games?.dailyCap ?? 60} par jour maximum`} onPress={() => router.push({ pathname: '/parent/games-scale', params: { child: id } })} />
-        <Row icon="video" iconColor={C.mandarineDark} iconBg={C.tintMandarine} title="Création de vidéos" subtitle={s.creation.enabled === false ? 'Désactivée' : `Vidéos de ${s.creation.maxDuration} s, ${s.creation.postsPerDay} par jour, validées par vous`} onPress={() => router.push({ pathname: '/parent/content/[id]', params: { id } })} />
+        <Row icon="video" iconColor={C.mandarineDark} iconBg={C.tintMandarine} title="Création de vidéos" subtitle={s.creation.enabled === false ? 'Désactivée' : `Vidéos de ${s.creation.maxDuration} s, ${s.creation.postsPerDay} par jour, validées par vous`} right={can('videoCreation') ? undefined : <PremiumTag />} onPress={() => router.push({ pathname: '/parent/content/[id]', params: { id } })} />
         <Row icon="users" iconColor={C.lavandeDark} iconBg={C.tintLavande} title="Vidéos des amis" subtitle={s.friendVideos === false ? 'Onglet « Mes amis » masqué' : 'Visibles après votre validation, sauf amis en validation automatique'} onPress={() => router.push({ pathname: '/parent/friend-videos/[id]', params: { id } })} />
-        <Row icon="compass" iconColor={C.mentheDark} iconBg={C.tintMenthe} title="Localisation" subtitle={s.location?.enabled && s.location?.ownDevice ? 'Activée · zones et « Faire sonner »' : 'Désactivée · seulement si l’enfant a son propre téléphone'} onPress={() => router.push({ pathname: '/parent/location/[id]', params: { id } })} />
+        <Row icon="compass" iconColor={C.mentheDark} iconBg={C.tintMenthe} title="Localisation" subtitle={s.location?.enabled && s.location?.ownDevice ? 'Activée · zones et « Faire sonner »' : 'Désactivée · seulement si l’enfant a son propre téléphone'} right={can('location') ? undefined : <PremiumTag />} onPress={() => router.push({ pathname: '/parent/location/[id]', params: { id } })} />
       </Card>
       <Section title="Messagerie">
         <Card padded={false}>

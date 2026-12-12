@@ -191,11 +191,12 @@ export function Stepper({ value, onChange, step = 1, min = 0, max = 999, suffix 
   );
 }
 
-export function Segmented({ options, value, onChange }: { options: { value: any; label: string }[]; value: any; onChange: (v: any) => void }) {
+export function Segmented({ options, value, onChange }: { options: { value: any; label: string; icon?: string }[]; value: any; onChange: (v: any) => void }) {
   return (
     <View style={{ flexDirection: 'row', backgroundColor: C.brume, borderRadius: 12, padding: 4, borderWidth: 1, borderColor: C.ligne }}>
       {options.map((o) => (
-        <Pressable key={String(o.value)} onPress={() => onChange(o.value)} style={{ flex: 1, minHeight: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: value === o.value ? '#fff' : 'transparent', ...(value === o.value ? shadowParent : {}) }}>
+        <Pressable key={String(o.value)} onPress={() => onChange(o.value)} style={{ flex: 1, minHeight: 40, borderRadius: 9, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: value === o.value ? '#fff' : 'transparent', ...(value === o.value ? shadowParent : {}) }}>
+          {o.icon ? <Icon name={o.icon} size={14} color={C.muted} stroke={2} /> : null}
           <Text style={{ fontFamily: value === o.value ? F.pSemi : F.pMedium, fontSize: 14, color: C.nuit }}>{o.label}</Text>
         </Pressable>
       ))}

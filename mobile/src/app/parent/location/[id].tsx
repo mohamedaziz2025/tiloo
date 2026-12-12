@@ -7,6 +7,7 @@ import Avatar from '@/components/Avatar';
 import Icon from '@/components/Icon';
 import MapTiles from '@/components/parent/MapTiles';
 import { Card, Chip, confirmAction, Field, Loader, notify, PButton, PHeader, pt, Section, ToggleRow } from '@/components/parent/ui';
+import { PremiumGate } from '@/components/parent/Premium';
 import { useAuth } from '@/lib/auth';
 import { ago } from '@/lib/format';
 import { useSocketEvents } from '@/lib/socket';
@@ -16,9 +17,14 @@ import { ScrollView } from 'react-native';
 
 const ZONE_ICON: Record<string, string> = { home: 'home', school: 'school', club: 'trophy' };
 
+// Réservé aux formules qui incluent la localisation.
+export default function LocationScreen() {
+  return <PremiumGate feature="location" title="Localisation"><LocationScreenContent /></PremiumGate>;
+}
+
 // 85 · Localisation : carte, dernière position et heure, zones (maison, école), bouton « Faire sonner ».
 // Visible seulement si le parent l'a activée et que l'enfant a un appareil à lui. Historique effacé après 24 h.
-export default function LocationScreen() {
+function LocationScreenContent() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { adult, adultToken, profile } = useAuth();
   const { data, reload, setData } = useApi<any>(adult, `/location/${id}`);

@@ -23,6 +23,7 @@ app.use(morgan(process.env.NODE_ENV === 'production' ? 'tiny' : 'dev'));
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, name: 'tiloo-api', time: new Date() }));
 app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, max: 300 }));
+app.use('/api/admin/login', rateLimit({ windowMs: 15 * 60 * 1000, max: 20 }));
 
 // Contenus publics de l'équipe Tiloo (vidéos éducatives, musiques).
 app.use('/static/tiloo', express.static(path.join(config.uploadsDir, 'tiloo'), { maxAge: '7d' }));
@@ -54,6 +55,8 @@ app.use('/api/advice', require('./routes/advice'));
 app.use('/api/media', require('./routes/media'));
 app.use('/api/location', require('./routes/location'));
 app.use('/api/reels', require('./routes/reels'));
+app.use('/api/subscription', require('./routes/subscription'));
+app.use('/api/admin', require('./routes/admin'));
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Route introuvable' }));
 
@@ -75,6 +78,8 @@ async function start() {
       console.error('[seed] échec', e);
     }
   }
+  await require('./seed/plans').ensurePlans().catch((e) => console.error('[formules] échec', e));
+  await require('./seed/admin').ensureAdmin().catch((e) => console.error('[admin] échec', e.message));
   require('./services/cleanup').start();
   const server = http.createServer(app);
   realtime.init(server);

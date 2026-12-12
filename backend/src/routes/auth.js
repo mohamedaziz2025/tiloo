@@ -1,9 +1,10 @@
 const router = require('express').Router();
 const bcrypt = require('bcryptjs');
-const { User, Family, Child, Mission, Video, Message, Conversation, Alert, Note, Usage, StarTx, GameResult, RewardRequest, Friendship } = require('../models');
+const { User, Family, Child, Mission, Video, Alert, Usage, GameResult, Friendship, Subscription } = require('../models');
 const { authenticate, requireAdult, sign } = require('../middleware/auth');
 const { HttpError, wrap } = require('../utils');
-const { removeMedia } = require('../services/upload');
+const { eraseFamily } = require('../services/erase');
+const { accessSummary } = require('../services/access');
 
 const tokenFor = (user) => sign({ sub: String(user._id), kind: 'adult', role: user.role, family: String(user.family || '') });
 
@@ -11,7 +12,7 @@ async function profile(user) {
   const family = user.family ? await Family.findById(user.family) : null;
   const children = user.family ? await Child.find({ family: user.family }).sort({ createdAt: 1 }) : [];
   const members = user.family ? await User.find({ family: user.family }).select('name role relation color avatar') : [];
-  return { user: user.toPublic(), family, children, members };
+  return { user: user.toPublic(), family, children, members, access: await accessSummary(user.family) };
 }
 
 router.post(
@@ -37,6 +38,11 @@ router.post(
     if (!user || !user.passwordHash || !(await bcrypt.compare(String(password || ''), user.passwordHash))) {
       throw new HttpError(401, 'E-mail ou mot de passe incorrect');
     }
+    if (user.role === 'admin') throw new HttpError(403, 'Compte d’administration : connectez-vous sur le dashboard /admin');
+    if (user.disabledAt) throw new HttpError(403, 'Ce compte est suspendu. Écrivez à aide@tiloo.app');
+    if (user.family && (await Family.exists({ _id: user.family, suspendedAt: { $ne: null } }))) throw new HttpError(403, 'Cette famille est suspendue. Écrivez à aide@tiloo.app');
+    user.lastLoginAt = new Date();
+    await user.save();
     res.json({ token: tokenFor(user), ...(await profile(user)) });
   })
 );
@@ -150,6 +156,7 @@ router.get(
       alerts: await Alert.find({ family: f }),
       usage: await Usage.find({ child: { $in: ids } }),
       games: await GameResult.find({ child: { $in: ids } }),
+      subscriptions: await Subscription.find({ family: f }),
     };
     res.setHeader('Content-Disposition', 'attachment; filename="tiloo-export.json"');
     res.json(data);
@@ -164,29 +171,7 @@ router.delete(
     const f = req.user.family;
     const otherParents = await User.countDocuments({ family: f, role: 'parent', _id: { $ne: req.user._id } });
     if (otherParents === 0 && f) {
-      const children = await Child.find({ family: f });
-      const ids = children.map((c) => c._id);
-      const videos = await Video.find({ child: { $in: ids } });
-      videos.forEach((v) => removeMedia(v.url));
-      const missions = await Mission.find({ family: f });
-      missions.forEach((m) => removeMedia(m.photoUrl));
-      const convs = await Conversation.find({ children: { $in: ids } });
-      await Promise.all([
-        Video.deleteMany({ child: { $in: ids } }),
-        Mission.deleteMany({ family: f }),
-        Note.deleteMany({ family: f }),
-        Alert.deleteMany({ family: f }),
-        Usage.deleteMany({ child: { $in: ids } }),
-        StarTx.deleteMany({ family: f }),
-        GameResult.deleteMany({ child: { $in: ids } }),
-        RewardRequest.deleteMany({ family: f }),
-        Friendship.deleteMany({ $or: [{ a: { $in: ids } }, { b: { $in: ids } }] }),
-        Message.deleteMany({ conversation: { $in: convs.map((c) => c._id) } }),
-        Conversation.deleteMany({ _id: { $in: convs.map((c) => c._id) } }),
-        Child.deleteMany({ family: f }),
-        User.deleteMany({ family: f }),
-        Family.deleteOne({ _id: f }),
-      ]);
+      await eraseFamily(f);
     } else {
       await User.deleteOne({ _id: req.user._id });
     }

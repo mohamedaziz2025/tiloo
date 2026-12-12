@@ -14,6 +14,9 @@ export class ApiError extends Error {
 type TokenGetter = () => string | null | undefined;
 let onUnauthorized: ((kind: 'adult' | 'child') => void) | null = null;
 export const setUnauthorizedHandler = (fn: typeof onUnauthorized) => (onUnauthorized = fn);
+// Fonction fermée par la formule (402) : l'app relit les droits pour se mettre à jour.
+let onPremium: ((kind: 'adult' | 'child') => void) | null = null;
+export const setPremiumHandler = (fn: typeof onPremium) => (onPremium = fn);
 
 export type UploadFile = { uri: string; name: string; type: string };
 
@@ -50,6 +53,7 @@ export function createClient(getToken: TokenGetter, kind: 'adult' | 'child') {
     }
     if (!res.ok) {
       if (res.status === 401 && token && onUnauthorized) onUnauthorized(kind);
+      if (res.status === 402 && token && onPremium) onPremium(kind);
       throw new ApiError(res.status, data?.error || 'Une erreur est survenue', data);
     }
     return data as T;

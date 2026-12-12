@@ -1,9 +1,10 @@
 const router = require('express').Router();
 const { Advice, Child, Usage } = require('../models');
 const { authenticate, requireAdult } = require('../middleware/auth');
+const { requireFeature } = require('../services/access');
 const { HttpError, wrap, dayKey } = require('../utils');
 
-router.use(authenticate, requireAdult);
+router.use(authenticate, requireAdult, requireFeature('community'));
 
 router.get(
   '/',

@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { Text, View } from 'react-native';
+import { ReelCapHint } from '@/components/parent/Premium';
 import { Card, Chip, Loader, PButton, PHeader, PScreen, pt, Section, Segmented, Stepper, ToggleRow } from '@/components/parent/ui';
 import { useAuth } from '@/lib/auth';
 import { C } from '@/lib/theme';
@@ -29,6 +30,7 @@ export default function ContentSettings() {
         </View>
         <Stepper value={s.videoQuota} min={3} max={40} onChange={(v) => save({ videoQuota: v })} />
       </Card>
+      <ReelCapHint quota={s.videoQuota} />
       <Section title="Thèmes autorisés">
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {THEMES.map((t) => {

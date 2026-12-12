@@ -3,12 +3,18 @@ import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import Icon from '@/components/Icon';
 import { Card, Chip, Loader, PHeader, PScreen, pt, Section, Tag } from '@/components/parent/ui';
+import { PremiumGate } from '@/components/parent/Premium';
 import { useAuth } from '@/lib/auth';
 import { C } from '@/lib/theme';
 import { useApi } from '@/lib/useApi';
 
-// 77 · Conseils : fiches par âge et par sujet, conseil de la semaine lié à l'activité réelle de l'enfant.
+// Réservé aux formules qui incluent les conseils d’experts.
 export default function Advice() {
+  return <PremiumGate feature="community" title="Conseils"><AdviceContent /></PremiumGate>;
+}
+
+// 77 · Conseils : fiches par âge et par sujet, conseil de la semaine lié à l'activité réelle de l'enfant.
+function AdviceContent() {
   const { adult } = useAuth();
   const [cat, setCat] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);

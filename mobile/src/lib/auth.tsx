@@ -1,9 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { createClient, setUnauthorizedHandler } from './api';
+import type { AccessSummary } from './access';
+import { createClient, setPremiumHandler, setUnauthorizedHandler } from './api';
 
 // Deux espaces sur le même appareil : le parent (compte) et l'enfant (session remise par le parent).
-type Profile = { user: any; family: any; children: any[]; members: any[] };
+// « access » : formule de la famille et fonctions ouvertes (absent d'un ancien profil en cache).
+type Profile = { user: any; family: any; children: any[]; members: any[]; access?: AccessSummary | null };
 type Mode = 'parent' | 'child' | null;
 
 type AuthState = {
@@ -72,7 +74,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signedIn = useCallback(
     async (res: any) => {
-      const profile = { user: res.user, family: res.family, children: res.children, members: res.members };
+      const profile = { user: res.user, family: res.family, children: res.children, members: res.members, access: res.access ?? null };
       patch({ adultToken: res.token, mode: 'parent' });
       await AsyncStorage.multiSet([[K.adult, res.token], [K.mode, 'parent']]);
       await saveProfile(profile);
@@ -85,6 +87,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.multiRemove(Object.values(K));
     patch({ adultToken: null, childToken: null, profile: null, child: null, mode: null });
   }, [patch]);
+
+  const refreshProfile = useCallback(async () => {
+    if (!ref.current.adultToken) return null;
+    const res = await adult.get('/auth/me');
+    await saveProfile(res);
+    return res;
+  }, [adult, saveProfile]);
+
+  const refreshChild = useCallback(async () => {
+    const me = await kid.get('/child/me');
+    patch({ child: me });
+    await AsyncStorage.setItem(K.kid, JSON.stringify(me));
+    return me;
+  }, [kid, patch]);
+
+  // Une réponse 402 signale des droits en cache périmés : on relit le profil, les écrans se mettent à jour.
+  useEffect(() => {
+    setPremiumHandler((kind) => {
+      (kind === 'adult' ? refreshProfile() : refreshChild()).catch(() => {});
+    });
+  }, [refreshProfile, refreshChild]);
 
   useEffect(() => {
     setUnauthorizedHandler((kind) => {
@@ -104,12 +127,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     register: async (name, email, password) => signedIn(await adult.post('/auth/register', { name, email, password })),
     join: async (code, name, email, password) => signedIn(await adult.post('/auth/join', { code, name, email, password })),
     logout,
-    refreshProfile: async () => {
-      if (!ref.current.adultToken) return null;
-      const res = await adult.get('/auth/me');
-      await saveProfile(res);
-      return res;
-    },
+    refreshProfile,
     enterChild: async (childId) => {
       const res = await adult.post(`/children/${childId}/session`);
       patch({ childToken: res.token, mode: 'child' });
@@ -119,12 +137,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await AsyncStorage.setItem(K.kid, JSON.stringify(me));
       return me;
     },
-    refreshChild: async () => {
-      const me = await kid.get('/child/me');
-      patch({ child: me });
-      await AsyncStorage.setItem(K.kid, JSON.stringify(me));
-      return me;
-    },
+    refreshChild,
     setChild: (c) => {
       patch({ child: c });
       AsyncStorage.setItem(K.kid, JSON.stringify(c));

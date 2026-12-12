@@ -12,6 +12,7 @@ const { goalOf, goalPhrase } = require('../services/goal');
 const realtime = require('../services/realtime');
 const { uploader, mediaUrl } = require('../services/upload');
 const { friendIds } = require('./videos');
+const access = require('../services/access');
 
 router.use(authenticate);
 
@@ -69,13 +70,14 @@ router.get(
     const since = new Date(Date.now() - 30 * 86400000);
     const results = await GameResult.find({ child: c._id, game: 'school', createdAt: { $gte: since } }).select('subject score total');
     const d = dailyGame();
+    const all = (await access.accessOf(c.family)).features.allSubjects;
     res.json({
       grade: c.grade,
       subjects: Q.SUBJECTS.map((s) => {
         const mine = results.filter((r) => r.subject === s.key);
         const score = mine.reduce((a, r) => a + (r.score || 0), 0);
         const total = mine.reduce((a, r) => a + (r.total || 0), 0);
-        return { ...s, played: mine.length, progress: total ? score / total : 0, level: Q.GRADES[subjectLevel(c, s.key) - 1] };
+        return { ...s, played: mine.length, progress: total ? score / total : 0, level: Q.GRADES[subjectLevel(c, s.key) - 1], locked: !all && !access.FREE_SUBJECTS.includes(s.key) };
       }),
       daily: { ...d, upTo: Math.max(0, Math.min(10 * perAnswer, cap - (usage.gameStars || 0))) },
       today: { stars: usage.gameStars || 0, cap, perAnswer, answers: usage.answers || 0, correct: usage.correct || 0 },
@@ -88,6 +90,9 @@ router.get(
   wrap(async (req, res) => {
     const c = req.child;
     const subject = Q.SUBJECTS.some((s) => s.key === req.params.subject) ? req.params.subject : 'maths';
+    // Jeu du jour toujours ouvert ; les autres matières selon la formule de la famille.
+    const daily = dailyGame();
+    if (c && !access.FREE_SUBJECTS.includes(subject) && !(subject === daily.subject && req.query.topic === daily.topic)) await access.assertFeature(req, 'allSubjects');
     const level = c ? subjectLevel(c, subject) : Number(req.query.level) || 3;
     const n = Math.min(15, Number(req.query.n) || 10);
     res.json({ subject, level, grade: Q.GRADES[level - 1], questions: Q.makeQuestions({ subject, level, n, seed: Number(req.query.seed) || Date.now(), topic: req.query.topic }) });
@@ -317,6 +322,7 @@ router.get(
 router.post(
   '/challenges',
   wrap(async (req, res) => {
+    await access.assertFeature(req, 'challenges');
     const b = req.body || {};
     const kind = ['quiz', 'drawing', 'riddle', 'photo', 'audio', 'video'].includes(b.kind) ? b.kind : 'quiz';
     let conv = b.conversation ? await Conversation.findById(b.conversation) : null;

@@ -6,6 +6,7 @@ import Icon from '@/components/Icon';
 import { KidButton, KidHeader, KidScreen, kt, Loading } from '@/components/kid/ui';
 import Tiloo from '@/components/Tiloo';
 import { SimplePlayer } from '@/components/VideoCard';
+import { kidCan } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { draft } from '@/lib/draft';
 import { tap } from '@/lib/feedback';
@@ -28,8 +29,10 @@ const STATUS: Record<string, { label: string; color: string }> = {
 
 // 30 · Mes vidéos : Publiées, En route, Brouillons ; pastilles de statut ; petit mot de Tiloo.
 export default function MyVideos() {
-  const { kid, childToken } = useAuth();
+  const { kid, childToken, child } = useAuth();
   const { data, reload } = useApi<any[]>(kid, '/videos/mine/all');
+  // Filmer et continuer un brouillon : seulement si la création est ouverte.
+  const canCreate = child?.settings?.creation !== false && kidCan(child, 'videoCreation');
   const friends = useApi<any>(kid, '/friends').data;
   const [tab, setTab] = useState('published');
   const [open, setOpen] = useState<any>(null);
@@ -43,7 +46,7 @@ export default function MyVideos() {
     reload();
   };
   return (
-    <KidScreen header={<KidHeader title="Mes vidéos" right={<KidButton small icon="camera" color={C.mandarine} onPress={() => router.push('/child/camera')} accessibilityLabel="Filmer" />} />}>
+    <KidScreen header={<KidHeader title="Mes vidéos" right={canCreate ? <KidButton small icon="camera" color={C.mandarine} onPress={() => router.push('/child/camera')} accessibilityLabel="Filmer" /> : undefined} />}>
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
         {TABS.map((t) => (
           <Pressable key={t.key} onPress={() => { tap(); setTab(t.key); }} style={{ flex: 1, minHeight: 48, borderRadius: 24, backgroundColor: tab === t.key ? C.nuit : '#fff', alignItems: 'center', justifyContent: 'center' }}>
@@ -54,7 +57,7 @@ export default function MyVideos() {
       {!data ? <Loading /> : list.length === 0 ? (
         <View style={{ alignItems: 'center', gap: 12, padding: 20 }}>
           <Tiloo size={110} mood="curious" />
-          <Text style={[kt.body, { textAlign: 'center' }]}>{tab === 'draft' ? 'Pas de brouillon.' : tab === 'pending' ? 'Aucune vidéo en route.' : 'Pas encore de vidéo publiée. On en filme une ?'}</Text>
+          <Text style={[kt.body, { textAlign: 'center' }]}>{tab === 'draft' ? 'Pas de brouillon.' : tab === 'pending' ? 'Aucune vidéo en route.' : canCreate ? 'Pas encore de vidéo publiée. On en filme une ?' : 'Pas encore de vidéo publiée.'}</Text>
         </View>
       ) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between' }}>
@@ -103,7 +106,7 @@ export default function MyVideos() {
                   </View>
                 </View>
               ) : null}
-              {open.status === 'draft' ? (
+              {open.status === 'draft' && canCreate ? (
                 <KidButton label="Continuer le montage" icon="pencil" onPress={() => { draft.start({ id: open.id, uri: open.url, duration: open.duration, title: open.title, decor: open.decor || { stickers: [] } }); setOpen(null); router.push('/child/edit'); }} />
               ) : null}
               {!confirm ? (

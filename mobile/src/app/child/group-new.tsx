@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Avatar, { AdultBadge } from '@/components/Avatar';
 import Icon from '@/components/Icon';
 import { KidHeader, Loading, Pill } from '@/components/kid/ui';
+import { kidCan } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { success, tap } from '@/lib/feedback';
 import { useLayout } from '@/lib/layout';
@@ -21,10 +22,14 @@ const ICONS = [
 
 // 76 · Nouveau groupe : Famille ou Amis, nom, icône, membres parmi les contacts déjà validés.
 export default function GroupNew() {
-  const { kid } = useAuth();
+  const { kid, child } = useAuth();
   const { gutter } = useLayout();
   const { data } = useApi<any>(kid, '/chat/contacts');
-  const [type, setType] = useState<'amis' | 'famille'>('amis');
+  // Groupes d'amis fermés par la formule de la famille : seuls les groupes Famille restent proposés.
+  const friendsOk = kidCan(child, 'friendGroups');
+  const types = friendsOk ? (['famille', 'amis'] as const) : (['famille'] as const);
+  const [picked, setType] = useState<'amis' | 'famille'>(friendsOk ? 'amis' : 'famille');
+  const type = friendsOk ? picked : 'famille';
   const [title, setTitle] = useState('');
   const [icon, setIcon] = useState(ICONS[0]);
   const [sel, setSel] = useState<string[]>([]);
@@ -56,13 +61,15 @@ export default function GroupNew() {
     <SafeAreaView style={{ flex: 1, backgroundColor: C.creme }}>
       <KidHeader title="Nouveau groupe" />
       <ScrollView contentContainerStyle={{ padding: gutter, paddingTop: 4, gap: 14 }}>
-        <View style={{ flexDirection: 'row', backgroundColor: '#fff', borderRadius: 18, padding: 4 }}>
-          {(['famille', 'amis'] as const).map((t) => (
-            <Pressable key={t} onPress={() => { tap(); setType(t); setSel([]); }} style={{ flex: 1, minHeight: 44, borderRadius: 14, backgroundColor: type === t ? C.lavande : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontFamily: F.kidBold, fontSize: 16, color: C.nuit }}>{t === 'famille' ? 'Famille' : 'Amis'}</Text>
-            </Pressable>
-          ))}
-        </View>
+        {types.length > 1 ? (
+          <View style={{ flexDirection: 'row', backgroundColor: '#fff', borderRadius: 18, padding: 4 }}>
+            {types.map((t) => (
+              <Pressable key={t} onPress={() => { tap(); setType(t); setSel([]); }} style={{ flex: 1, minHeight: 44, borderRadius: 14, backgroundColor: type === t ? C.lavande : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontFamily: F.kidBold, fontSize: 16, color: C.nuit }}>{t === 'famille' ? 'Famille' : 'Amis'}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         <Text style={{ fontFamily: F.kidBold, fontSize: 13, color: C.encre }}>Nom du groupe</Text>
         <TextInput value={title} onChangeText={setTitle} maxLength={40} placeholder={type === 'amis' ? 'Les foot du samedi' : 'Ma famille'} placeholderTextColor={C.mutedKid} style={{ minHeight: 52, borderRadius: 18, borderWidth: 2, borderColor: C.nuit, backgroundColor: '#fff', paddingHorizontal: 16, fontFamily: F.kidBold, fontSize: 17, color: C.nuit }} />
         <View style={{ flexDirection: 'row', gap: 10 }}>

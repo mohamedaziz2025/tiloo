@@ -31,6 +31,9 @@ const UserSchema = new Schema(
       urgentSound: { type: Boolean, default: true },
       digest: { type: Boolean, default: true },
     },
+    // Compte suspendu par l'équipe Tiloo (dashboard admin).
+    disabledAt: Date,
+    lastLoginAt: Date,
   },
   opts
 );
@@ -62,7 +65,9 @@ const RewardSchema = new Schema(
 const FamilySchema = new Schema(
   {
     name: String,
-    plan: { type: String, enum: ['free', 'family', 'family_year'], default: 'free' },
+    // Clé de la formule en cours (copie de l'abonnement actif, voir services/access.js).
+    plan: { type: String, default: 'free' },
+    suspendedAt: Date,
     team: {
       name: { type: String, default: 'Les Explorateurs' },
       crest: { type: String, default: 'rocket' },
@@ -597,6 +602,52 @@ const LocationSchema = new Schema(
 // Historique gardé 24 h au maximum, puis effacé automatiquement par MongoDB.
 LocationSchema.index({ at: 1 }, { expireAfterSeconds: 86400 });
 
+/* ---------------- Formules et abonnements (choisis par l'admin) ---------------- */
+
+// Formule : prix, période, fonctions incluses et limites. Une seule formule « gratuite » sert par défaut.
+const PlanSchema = new Schema(
+  {
+    key: { type: String, required: true, unique: true, trim: true },
+    name: { type: String, required: true, trim: true },
+    description: { type: String, default: '' },
+    badge: String, // « 2 mois offerts »
+    price: { type: Number, default: 0 },
+    currency: { type: String, default: 'EUR' },
+    interval: { type: String, enum: ['month', 'year', 'once'], default: 'month' },
+    isFree: { type: Boolean, default: false },
+    active: { type: Boolean, default: true },
+    highlighted: { type: Boolean, default: false },
+    order: { type: Number, default: 0 },
+    features: { type: [String], default: [] },
+    // Limites chiffrées : { maxChildren: 1, … } ; null = illimité.
+    limits: { type: Schema.Types.Mixed, default: {} },
+  },
+  { ...opts, minimize: false }
+);
+
+// Demande du parent, puis activation par l'admin (paiement reçu, offert…).
+const SubscriptionSchema = new Schema(
+  {
+    family: { type: ObjectId, ref: 'Family', required: true, index: true },
+    plan: { type: ObjectId, ref: 'Plan', required: true },
+    planKey: String,
+    planName: String,
+    price: Number,
+    currency: String,
+    interval: String,
+    status: { type: String, enum: ['pending', 'active', 'canceled', 'expired', 'refused'], default: 'pending', index: true },
+    requestedBy: { type: ObjectId, ref: 'User' },
+    startedAt: Date,
+    endsAt: Date, // vide = sans date de fin
+    method: String, // virement, espèces, carte, store, offert…
+    note: String,
+    handledBy: { type: ObjectId, ref: 'User' },
+    handledAt: Date,
+    canceledAt: Date,
+  },
+  opts
+);
+
 const MetaSchema = new Schema({ key: { type: String, unique: true }, value: Schema.Types.Mixed }, { versionKey: false });
 
 /* ---------------- Temps d'écran ---------------- */
@@ -712,4 +763,6 @@ module.exports = {
   Circle: mongoose.model('Circle', CircleSchema),
   Post: mongoose.model('Post', PostSchema),
   Advice: mongoose.model('Advice', AdviceSchema),
+  Plan: mongoose.model('Plan', PlanSchema),
+  Subscription: mongoose.model('Subscription', SubscriptionSchema),
 };

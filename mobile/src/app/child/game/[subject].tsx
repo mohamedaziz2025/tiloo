@@ -6,6 +6,7 @@ import Celebrate from '@/components/Celebrate';
 import { KidButton, Loading, SpeakText } from '@/components/kid/ui';
 import SchoolQuiz, { QuizResult } from '@/components/SchoolQuiz';
 import Tiloo from '@/components/Tiloo';
+import { isPremiumError } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { useSession } from '@/lib/childSession';
 import { C, F } from '@/lib/theme';
@@ -20,12 +21,18 @@ export default function SchoolGame() {
   const session = useSession();
   const [qs, setQs] = useState<any>(null);
   const [end, setEnd] = useState<any>(null);
+  // Matière fermée (402) ou souci réseau : on l'explique au lieu de tourner sans fin.
+  const [fail, setFail] = useState<{ text: string; closed: boolean } | null>(null);
   const start = React.useRef(Date.now());
   const load = useCallback(async () => {
     setQs(null);
     setEnd(null);
+    setFail(null);
     start.current = Date.now();
-    const d = await kid.get(`/play/school/${subject}/questions?n=10${topic ? `&topic=${topic}` : ''}`).catch(() => null);
+    const d = await kid.get(`/play/school/${subject}/questions?n=10${topic ? `&topic=${topic}` : ''}`).catch((e: any) => {
+      setFail({ text: e.message, closed: isPremiumError(e) });
+      return null;
+    });
     setQs(d);
   }, [kid, subject, topic]);
   useEffect(() => {
@@ -58,6 +65,18 @@ export default function SchoolGame() {
         <View style={{ alignSelf: 'stretch', gap: 10, marginTop: 6 }}>
           <KidButton label="Rejouer" icon="refresh" color={C.nuit} onPress={() => { if (!session.activityDone()) load(); }} />
           <KidButton small label="Retour aux jeux" color="#fff" onPress={() => { if (!session.activityDone()) router.back(); }} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+  if (fail) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: C.coton, padding: 24, justifyContent: 'center', alignItems: 'center', gap: 16 }}>
+        <Tiloo size={140} mood="thinking" />
+        <SpeakText style={{ fontFamily: F.title, fontSize: 22, color: C.nuit, textAlign: 'center' }}>{fail.closed ? 'Cette matière n’est pas encore ouverte pour toi.' : fail.text}</SpeakText>
+        <View style={{ alignSelf: 'stretch', gap: 10, marginTop: 6 }}>
+          {!fail.closed ? <KidButton label="Réessayer" icon="refresh" color={C.nuit} onPress={load} /> : null}
+          <KidButton small label="Retour aux jeux" color="#fff" onPress={() => router.back()} />
         </View>
       </SafeAreaView>
     );

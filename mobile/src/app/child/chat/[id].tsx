@@ -11,6 +11,7 @@ import Sticker, { STICKERS } from '@/components/Sticker';
 import Tiloo from '@/components/Tiloo';
 import { HoldToRecord, VoicePlayer } from '@/components/Voice';
 import { mediaUri } from '@/lib/api';
+import { kidCan } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { success, tap, warn } from '@/lib/feedback';
 import { useNoCapture } from '@/lib/kid';
@@ -253,7 +254,7 @@ export default function Chat() {
               </View>
             ) : null}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 10, backgroundColor: '#fff' }}>
-              {!isTiloo ? (
+              {!isTiloo && kidCan(child, 'challenges') ? (
                 <Pressable accessibilityLabel="Défier" onPress={() => { tap(); router.push({ pathname: '/child/challenge-new', params: { conversation: String(id) } }); }} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.nuit, alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name="trophy" size={20} color={C.citron} stroke={2.4} />
                 </Pressable>
