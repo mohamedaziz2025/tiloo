@@ -1,0 +1,114 @@
+import { router } from 'expo-router';
+import React, { useState } from 'react';
+import { Platform, Share, Text, View } from 'react-native';
+import Avatar from '@/components/Avatar';
+import { Card, confirmAction, ErrorText, Field, notify, PButton, PHeader, PScreen, pt, Row, Section, Tag, ToggleRow } from '@/components/parent/ui';
+import { useAuth } from '@/lib/auth';
+import { closeSockets } from '@/lib/socket';
+import { C } from '@/lib/theme';
+
+const PLANS = [
+  { key: 'free', title: 'Gratuite', price: '0 €', text: '1 enfant, 5 vidéos par jour, 3 jeux, messagerie famille, contrôle parental complet.' },
+  { key: 'family', title: 'Famille', price: '5 à 8 € / mois', text: 'Jusqu’à 4 enfants, fil complet, tous les jeux, équipes, missions illimitées, cercles et conseils.' },
+  { key: 'family_year', title: 'Famille annuelle', price: '50 à 70 € / an', text: 'Identique, avec deux mois offerts.' },
+];
+
+// 82 · Compte et données : profils, abonnement, export et suppression des données (en 2 étapes), aide.
+export default function Account() {
+  const { adult, profile, logout, refreshProfile } = useAuth();
+  const [step, setStep] = useState(0);
+  const [confirm, setConfirm] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const u = profile?.user;
+  const [relation, setRelation] = useState(u?.relation && u.relation !== 'Parent' ? u.relation : '');
+  const plan = profile?.family?.plan || 'free';
+  const exportData = async () => {
+    const data = await adult.get('/auth/export');
+    const json = JSON.stringify(data, null, 2);
+    if (Platform.OS === 'web') {
+      const blob = new Blob([json], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'tiloo-export.json';
+      a.click();
+    } else {
+      await Share.share({ message: json.slice(0, 90000), title: 'Export Tiloo' });
+    }
+  };
+  const remove = async () => {
+    setErr(null);
+    try {
+      await adult.del('/auth/me', { confirm });
+      closeSockets();
+      await logout();
+      router.replace('/');
+    } catch (e: any) {
+      setErr(e.message);
+    }
+  };
+  return (
+    <PScreen header={<PHeader title="Compte et données" />}>
+      <Card style={{ gap: 10 }}>
+        <View style={{ gap: 4 }}>
+          <Text style={pt.h3}>{u?.name}</Text>
+          <Text style={pt.muted}>{u?.email} · {u?.role === 'parent' ? 'Parent' : u?.relation}</Text>
+        </View>
+        <Field label="Vos enfants vous appellent" value={relation} onChangeText={setRelation} onEndEditing={async () => { await adult.patch('/auth/me', { relation: relation.trim() || 'Parent' }); refreshProfile(); }} placeholder="Papa, Maman…" hint="Utilisé dans les défis : « Papa te défie »." />
+      </Card>
+      <Section title="Profils">
+        <Card padded={false}>
+          {(profile?.children || []).map((c: any, i: number) => (
+            <Row key={c._id} border={i > 0} left={<Avatar avatar={c.avatar} size={40} />} title={c.firstName} subtitle={`${c.age} ans · ${c.grade} · code ami ${c.friendCode}`} onPress={() => router.push({ pathname: '/parent/child-settings/[id]', params: { id: c._id } })} />
+          ))}
+        </Card>
+      </Section>
+      <Section title="Abonnement">
+        <View style={{ gap: 10 }}>
+          {PLANS.map((p) => (
+            <Card key={p.key} onPress={u?.role === 'parent' ? async () => { await adult.patch('/family', { plan: p.key }); await refreshProfile(); notify('Formule mise à jour', 'Le paiement sera activé via l’App Store et Google Play à la publication.'); } : undefined} style={{ gap: 4, borderWidth: plan === p.key ? 2 : 0, borderColor: C.nuit }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={pt.h3}>{p.title}</Text>
+                {plan === p.key ? <Tag label="Votre formule" color={C.ok} bg={C.okBg} /> : <Text style={pt.semi}>{p.price}</Text>}
+              </View>
+              <Text style={pt.muted}>{p.text}</Text>
+            </Card>
+          ))}
+          <Text style={pt.muted}>Le contrôle parental et la sécurité restent gratuits : on ne fait pas payer la protection.</Text>
+        </View>
+      </Section>
+      <Section title="Notifications">
+        <Card padded={false}>
+          <ToggleRow border={false} title="Son distinct pour les urgences" subtitle="Aucun son côté parent, sauf alerte urgente." value={u?.notifications?.urgentSound !== false} onChange={async (v) => { await adult.patch('/auth/me', { notifications: { ...u?.notifications, urgentSound: v } }); refreshProfile(); }} />
+          <ToggleRow title="Résumé hebdomadaire" subtitle="Les infos sont regroupées dans le résumé." value={u?.notifications?.digest !== false} onChange={async (v) => { await adult.patch('/auth/me', { notifications: { ...u?.notifications, digest: v } }); refreshProfile(); }} />
+        </Card>
+      </Section>
+      <Section title="Mes données">
+        <Card padded={false}>
+          <Row border={false} icon="download" title="Exporter les données" subtitle="Un fichier avec toutes les données de la famille" onPress={exportData} />
+          <Row icon="help" title="Aide" subtitle="Questions fréquentes et contact de l’équipe Tiloo" onPress={() => notify('Aide Tiloo', 'Écrivez-nous à aide@tiloo.app. Une question sur un contenu ou un signalement ? L’équipe répond sous 24 h.')} />
+          <Row icon="logout" title="Se déconnecter" onPress={() => confirmAction('Se déconnecter ?', 'Vous devrez vous reconnecter pour accéder à Tiloo.', async () => { closeSockets(); await logout(); router.replace('/'); }, 'Se déconnecter')} />
+        </Card>
+      </Section>
+      <Section title="Suppression complète">
+        <Card style={{ gap: 10 }}>
+          {step === 0 ? (
+            <>
+              <Text style={pt.body}>Supprime le compte, les profils des enfants, les vidéos, les messages et toutes les données, définitivement.</Text>
+              <PButton variant="danger" label="Supprimer mon compte" onPress={() => setStep(1)} />
+            </>
+          ) : (
+            <>
+              <Text style={[pt.semi, { color: C.urgent }]}>Étape 2 : écrivez SUPPRIMER pour confirmer.</Text>
+              <Field value={confirm} onChangeText={setConfirm} autoCapitalize="characters" placeholder="SUPPRIMER" />
+              <ErrorText text={err} />
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <PButton style={{ flex: 1 }} variant="secondary" label="Annuler" onPress={() => { setStep(0); setConfirm(''); }} />
+                <PButton style={{ flex: 1 }} variant="warning" label="Tout supprimer" disabled={confirm !== 'SUPPRIMER'} onPress={remove} />
+              </View>
+            </>
+          )}
+        </Card>
+      </Section>
+    </PScreen>
+  );
+}

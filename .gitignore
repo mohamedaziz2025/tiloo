@@ -1,0 +1,20 @@
+# Secrets : ne jamais committer
+ACCES.md
+.env
+.env.*
+!.env.example
+
+# Dépendances et builds
+node_modules/
+.expo/
+dist/
+web-build/
+*.tsbuildinfo
+
+# Données générées par l'API
+backend/uploads/
+
+# Divers
+install.log
+*.log
+.DS_Store

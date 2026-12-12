@@ -1,0 +1,79 @@
+# Déploiement Tiloo sur le serveur Docker partagé.
+#   site + API (HTTPS)        : https://tiloo.72-62-71-97.sslip.io  (nginx de l'hôte)
+#   api (HTTP direct)         : http://72.62.71.97:8110/api
+#   web (export Expo)         : 127.0.0.1:8111 (derrière nginx)
+#   expo (Metro pour Expo Go) : exps://tiloo-expo.72-62-71-97.sslip.io (nginx de l'hôte, lien fixe)
+# MongoDB n'est pas exposé hors du réseau Docker du projet.
+name: tiloo
+
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 30s
+      timeout: 30s
+      retries: 5
+      start_period: 40s
+    networks: [tiloo]
+
+  api:
+    build: ../backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/tiloo
+      PORT: "4000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "${API_PORT:-8110}:4000"
+    volumes:
+      - uploads:/app/uploads
+    networks: [tiloo]
+
+  web:
+    build:
+      context: ../mobile
+      dockerfile: Dockerfile.web
+      args:
+        EXPO_PUBLIC_API_URL: ${EXPO_PUBLIC_API_URL:-https://tiloo.72-62-71-97.sslip.io/api}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8111}:80"
+    networks: [tiloo]
+
+  expo:
+    build:
+      context: ../mobile
+      args:
+        EXPO_PUBLIC_API_URL: ${EXPO_PUBLIC_API_URL:-https://tiloo.72-62-71-97.sslip.io/api}
+        METRO_PORT: "8112"
+    restart: unless-stopped
+    # Pas de tunnel tiers (son lien change à chaque redémarrage) : Metro est servi
+    # par le domaine HTTPS fixe ci-dessous, via le nginx de l'hôte.
+    command: ["sh", "-c", "npx expo start --port 8112 --clear"]
+    environment:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_PACKAGER_PROXY_URL: ${EXPO_PACKAGER_PROXY_URL:-https://tiloo-expo.72-62-71-97.sslip.io}
+      # Authentifie le CLI Expo (sinon Expo Go refuse le projet « anonymous »).
+      EXPO_TOKEN: ${EXPO_TOKEN:-}
+    ports:
+      - "127.0.0.1:${METRO_PORT:-8112}:8112"
+    volumes:
+      - expo-state:/app/.expo
+    networks: [tiloo]
+
+volumes:
+  mongo-data:
+  uploads:
+  expo-state:
+
+networks:
+  tiloo:
+    driver: bridge
